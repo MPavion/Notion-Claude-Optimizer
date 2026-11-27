@@ -57,11 +57,15 @@ DEFAULT_ENV = {
     "CLAUDE_MCP_LAST_NAME":   "",
     "WINDOWS_STARTUP_ENABLED": "1",
     "INSTANCE_LOCK_STALE_MINUTES": "10",
-    # Backup
+    # Backup — two optional destinations
+    "BACKUP_CLOUD_DIR":    "",   # Google Drive folder — keeps 1 backup
+    "BACKUP_LOCAL_DIR":    "",   # External HDD folder — keeps N backups
+    "BACKUP_LOCAL_COUNT":  "6",  # how many local HDD backups to keep
+    "BACKUP_HOUR":         "2",  # 2 AM local time
+    "PG_DUMP_PATH":        "",
+    # Legacy single-destination keys (kept for backward compat)
     "BACKUP_DIR":             "",
     "BACKUP_RETENTION_DAYS": "7",
-    "BACKUP_HOUR":            "2",   # 2 AM local time
-    "PG_DUMP_PATH":           "",
     # Self-healing agent
     "ANTHROPIC_API_KEY":           "",
     "ANTHROPIC_API_KEY_ENCRYPTED": "",

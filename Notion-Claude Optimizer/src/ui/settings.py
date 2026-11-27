@@ -225,32 +225,45 @@ class SettingsDialog(QDialog):
         backup_box, backup_form = _make_group("Backup")
 
         backup_note = QLabel(
-            "PostgreSQL stores its data in a server-managed directory — do not "
-            "point that at Google Drive. Instead, choose a backup folder here. "
-            "The app exports a portable pg_dump file each night at the scheduled "
-            "hour and keeps the most recent N days. A Google Drive folder works "
-            "perfectly as the backup destination."
+            "Configure up to two backup destinations. The cloud destination keeps "
+            "only the most recent backup (ideal for Google Drive). The local "
+            "destination keeps a rolling set of backups (ideal for an external HDD). "
+            "Either destination can be left blank to disable it."
         )
         backup_note.setWordWrap(True)
         backup_note.setStyleSheet("color: #888; font-size: 11px;")
         backup_form.addRow("", backup_note)
 
-        folder_row = QWidget()
-        folder_layout = QHBoxLayout(folder_row)
-        folder_layout.setContentsMargins(0, 0, 0, 0)
-        self._backup_dir = QLineEdit()
-        self._backup_dir.setPlaceholderText("e.g. G:\\My Drive\\Backups\\NotionDB")
-        folder_browse = QPushButton("Browse…")
-        folder_browse.setFixedWidth(72)
-        folder_browse.clicked.connect(self._browse_backup_dir)
-        folder_layout.addWidget(self._backup_dir)
-        folder_layout.addWidget(folder_browse)
-        backup_form.addRow("Backup folder:", folder_row)
+        # Cloud destination
+        cloud_row = QWidget()
+        cloud_layout = QHBoxLayout(cloud_row)
+        cloud_layout.setContentsMargins(0, 0, 0, 0)
+        self._backup_cloud_dir = QLineEdit()
+        self._backup_cloud_dir.setPlaceholderText(r"e.g. G:\My Drive\Backups\NotionDB")
+        cloud_browse = QPushButton("Browse…")
+        cloud_browse.setFixedWidth(72)
+        cloud_browse.clicked.connect(self._browse_cloud_dir)
+        cloud_layout.addWidget(self._backup_cloud_dir)
+        cloud_layout.addWidget(cloud_browse)
+        backup_form.addRow("Cloud folder (1 backup):", cloud_row)
 
-        self._backup_retention = QSpinBox()
-        self._backup_retention.setRange(1, 365)
-        self._backup_retention.setSuffix(" days")
-        backup_form.addRow("Keep backups for:", self._backup_retention)
+        # Local destination
+        local_row = QWidget()
+        local_layout = QHBoxLayout(local_row)
+        local_layout.setContentsMargins(0, 0, 0, 0)
+        self._backup_local_dir = QLineEdit()
+        self._backup_local_dir.setPlaceholderText(r"e.g. E:\Backups\NotionDB")
+        local_browse = QPushButton("Browse…")
+        local_browse.setFixedWidth(72)
+        local_browse.clicked.connect(self._browse_local_dir)
+        local_layout.addWidget(self._backup_local_dir)
+        local_layout.addWidget(local_browse)
+        backup_form.addRow("Local folder (HDD):", local_row)
+
+        self._backup_local_count = QSpinBox()
+        self._backup_local_count.setRange(1, 365)
+        self._backup_local_count.setSuffix(" backups")
+        backup_form.addRow("Keep local backups:", self._backup_local_count)
 
         self._backup_hour = QSpinBox()
         self._backup_hour.setRange(0, 23)
@@ -344,11 +357,12 @@ class SettingsDialog(QDialog):
 
         self._startup_cb.setChecked(is_windows_startup_enabled())
 
-        self._backup_dir.setText(get_env("BACKUP_DIR", ""))
+        self._backup_cloud_dir.setText(get_env("BACKUP_CLOUD_DIR", ""))
+        self._backup_local_dir.setText(get_env("BACKUP_LOCAL_DIR", "") or get_env("BACKUP_DIR", ""))
         try:
-            self._backup_retention.setValue(int(get_env("BACKUP_RETENTION_DAYS", "7")))
+            self._backup_local_count.setValue(int(get_env("BACKUP_LOCAL_COUNT", "6")))
         except ValueError:
-            self._backup_retention.setValue(7)
+            self._backup_local_count.setValue(6)
         self._backup_hour.setValue(get_backup_hour())
 
         self._anthropic_key.setText(
@@ -401,18 +415,27 @@ class SettingsDialog(QDialog):
         if path:
             self._sqlite_path.setText(path)
 
-    def _browse_backup_dir(self):
+    def _browse_cloud_dir(self):
         path = QFileDialog.getExistingDirectory(
-            self, "Choose Backup Folder",
-            self._backup_dir.text() or "",
+            self, "Choose Cloud Backup Folder (e.g. Google Drive)",
+            self._backup_cloud_dir.text() or "",
         )
         if path:
-            self._backup_dir.setText(path)
+            self._backup_cloud_dir.setText(path)
+
+    def _browse_local_dir(self):
+        path = QFileDialog.getExistingDirectory(
+            self, "Choose Local Backup Folder (e.g. External HDD)",
+            self._backup_local_dir.text() or "",
+        )
+        if path:
+            self._backup_local_dir.setText(path)
 
     def _backup_now(self):
-        # Save current dir before running so BackupManager picks it up
-        save_env_var("BACKUP_DIR", self._backup_dir.text().strip())
-        save_env_var("BACKUP_RETENTION_DAYS", str(self._backup_retention.value()))
+        # Save destinations before running so BackupManager picks them up
+        save_env_var("BACKUP_CLOUD_DIR",    self._backup_cloud_dir.text().strip())
+        save_env_var("BACKUP_LOCAL_DIR",    self._backup_local_dir.text().strip())
+        save_env_var("BACKUP_LOCAL_COUNT",  str(self._backup_local_count.value()))
         self._backup_status.setText("Running backup…")
         w = _BackupWorker()
         w.done.connect(lambda ok, msg: _set_status(self._backup_status, ok, msg))
@@ -462,9 +485,10 @@ class SettingsDialog(QDialog):
             save_env_var("WINDOWS_STARTUP_ENABLED", "1" if startup_enabled else "0")
             sync_windows_startup(enabled=startup_enabled)
 
-            save_env_var("BACKUP_DIR",             self._backup_dir.text().strip())
-            save_env_var("BACKUP_RETENTION_DAYS", str(self._backup_retention.value()))
-            save_env_var("BACKUP_HOUR",            str(self._backup_hour.value()))
+            save_env_var("BACKUP_CLOUD_DIR",   self._backup_cloud_dir.text().strip())
+            save_env_var("BACKUP_LOCAL_DIR",   self._backup_local_dir.text().strip())
+            save_env_var("BACKUP_LOCAL_COUNT", str(self._backup_local_count.value()))
+            save_env_var("BACKUP_HOUR",        str(self._backup_hour.value()))
 
             save_secret("ANTHROPIC_API_KEY", self._anthropic_key.text().strip(),
                          encrypted_key="ANTHROPIC_API_KEY_ENCRYPTED")
