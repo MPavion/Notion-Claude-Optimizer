@@ -179,3 +179,7 @@ Issues and pull requests are welcome. See [Notion-Claude Optimizer/README.md](No
 ## Security note
 
 Never commit your `.env` file or `secret.key` to source control — both are listed in `.gitignore`. If you fork this repository, make sure your own secrets are not included.
+
+## Spec
+
+SPEC.md is the project's spec. Update it, and its Last updated date, in the same pull request as any change to what the project does, how it runs, its limits or what's next.
